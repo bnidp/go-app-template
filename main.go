@@ -47,6 +47,7 @@ func run(args []string) error {
 	if err := limitMemory(); err != nil {
 		return fmt.Errorf("limit the memory: %w", err)
 	}
+	defer startTraces(context.Background())()
 	stop, forget := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer forget()
 

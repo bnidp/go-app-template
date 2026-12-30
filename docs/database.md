@@ -159,7 +159,7 @@ index 4ce0bed..fba4cb9 100644
        runAsNonRoot: true
        readOnlyRootFilesystem: true
 diff --git a/main.go b/main.go
-index 9bfb2e0..497c9c9 100644
+index 8499151..4497ec7 100644
 --- a/main.go
 +++ b/main.go
 @@ -10,6 +10,7 @@ import (
@@ -182,7 +182,7 @@ index 9bfb2e0..497c9c9 100644
  	}
  	cfg, err := readConfig(os.LookupEnv)
  	if err != nil {
-@@ -50,6 +52,15 @@ func run(args []string) error {
+@@ -51,6 +53,15 @@ func run(args []string) error {
  	stop, forget := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
  	defer forget()
  

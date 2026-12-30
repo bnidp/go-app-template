@@ -20,9 +20,14 @@ func observe(mux *http.ServeMux, m metrics, next http.Handler) http.Handler {
 		start := time.Now()
 		route := routeOf(mux, r)
 		logger := slog.With("request_id", requestID(r.Header))
+		ctx, span := startSpan(r, route)
+		defer span.End()
+		if id := span.SpanContext().TraceID(); id.IsValid() {
+			logger = logger.With("trace_id", id.String())
+		}
 		answer := &recorder{ResponseWriter: w, status: http.StatusOK}
 
-		serveOrFail(answer, r.WithContext(withLogger(r.Context(), logger)), next)
+		serveOrFail(answer, r.WithContext(withLogger(ctx, logger)), next)
 
 		if errors.Is(r.Context().Err(), context.Canceled) {
 			logger.Info("the client went away", "method", methodLabel(r.Method), "route", route)
@@ -30,6 +35,7 @@ func observe(mux *http.ServeMux, m metrics, next http.Handler) http.Handler {
 		}
 		duration := time.Since(start)
 		m.count(r.Method, route, answer.status, duration)
+		setStatus(span, answer.status)
 		// The path and the query are the client's and can hold secrets: only the template is logged.
 		logger.Log(r.Context(), levelOf(route, answer.status), "request",
 			"method", methodLabel(r.Method), "route", route, "status", answer.status, "seconds", duration.Seconds())
@@ -61,7 +67,7 @@ func serveOrFail(answer *recorder, r *http.Request, next http.Handler) {
 
 func levelOf(route string, status int) slog.Level {
 	switch {
-	case route == "/healthz" || route == "/readyz":
+	case isProbe(route):
 		return slog.LevelDebug
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError
@@ -69,6 +75,8 @@ func levelOf(route string, status int) slog.Level {
 		return slog.LevelInfo
 	}
 }
+
+func isProbe(route string) bool { return route == "/healthz" || route == "/readyz" }
 
 // routeOf returns the template, like /v1/notes/{id}, without the method that Go puts in front of it.
 func routeOf(mux *http.ServeMux, r *http.Request) string {
