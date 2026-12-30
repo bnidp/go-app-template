@@ -45,12 +45,18 @@ func TestRoutes(t *testing.T) {
 		}
 	}
 
-	ready.Store(false)
-	if got := send(t, handler, "GET", "/readyz", "").Code; got != http.StatusServiceUnavailable {
-		t.Errorf("/readyz while shutting down: got %d", got)
+	if got := send(t, handler, "GET", "/healthz", "").Header().Get("Connection"); got != "" {
+		t.Errorf("Connection before shutting down: got %q", got)
 	}
-	if got := send(t, handler, "GET", "/healthz", "").Code; got != http.StatusOK {
-		t.Errorf("/healthz while shutting down: got %d", got)
+
+	ready.Store(false)
+	for path, status := range map[string]int{
+		"/readyz": http.StatusServiceUnavailable, "/healthz": http.StatusOK, "/no-such-route": http.StatusNotFound,
+	} {
+		answer := send(t, handler, "GET", path, "")
+		if got := answer.Header().Get("Connection"); answer.Code != status || got != "close" {
+			t.Errorf("%s while shutting down: got %d, Connection %q", path, answer.Code, got)
+		}
 	}
 }
 

@@ -23,7 +23,19 @@ func newHandler(ready *atomic.Bool, m metrics, requestTimeout time.Duration) htt
 
 	limited := http.MaxBytesHandler(logPanic(mux), maxBodyBytes)
 	// Answers 503, which a canary has to see. Handlers get a context that ends at the same time.
-	return observe(mux, m, http.TimeoutHandler(limited, requestTimeout, `{"error":"timeout"}`))
+	return observe(mux, m, leaveWhileDraining(ready, http.TimeoutHandler(limited, requestTimeout, `{"error":"timeout"}`)))
+}
+
+// leaveWhileDraining closes a connection after its answer once the app shuts down, so that clients that keep
+// theirs, like the gateway, are gone before the listener is. Not SetKeepAlivesEnabled: that also closes idle
+// connections at once, where a request may be on its way.
+func leaveWhileDraining(ready *atomic.Bool, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !ready.Load() {
+			w.Header().Set("Connection", "close")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // healthz: the process answers. It asks no other system: a restart would not repair that one.
