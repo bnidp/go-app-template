@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="The Go version of mise.toml, go.mod, tools/go.mod and the Containerfile build stage are the same"
+set -euo pipefail
+
+versions=$(
+  sed -n 's/^go = "\([0-9.]*\)"$/mise.toml \1/p' mise.toml
+  sed -n 's/^go \([0-9.]*\)$/go.mod \1/p' go.mod
+  sed -n 's/^go \([0-9.]*\)$/tools\/go.mod \1/p' tools/go.mod
+  sed -n 's/^FROM golang:\([0-9.]*\)-trixie@.*/Containerfile \1/p' Containerfile
+)
+if [[ $(wc -l <<<"$versions") -ne 4 || $(awk '{print $2}' <<<"$versions" | sort -u | wc -l) -ne 1 ]]; then
+  echo "expected the same Go version in four files, found:" >&2
+  echo "$versions" >&2
+  exit 1
+fi
