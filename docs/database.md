@@ -7,7 +7,7 @@ go get github.com/jackc/pgx/v5@v5.14.1 && go mod tidy
 
 This adds PostgreSQL to the app: the address from `DATABASE_URL` (or the file `DATABASE_URL_FILE` names), a
 bounded pool that is closed after the last request, and `app migrate`, which a hook runs before the pods of a
-release start. The platform makes the database because of `database: {postgres: {urlFile: true}}`.
+release start. The platform makes the database because of `database: {postgres: {}}`.
 
 `db` is a `pgxpool.Pool`: pass it to `newHandler` and on to the routes. Give every query the context of its request, so that it ends with it. Never log its address.
 A migration only adds: during a canary, and after a rollback, the version before runs on the new schema.
@@ -91,14 +91,14 @@ index d1789d1..aff6308 100644
  	if err != nil || got != want {
  		t.Fatalf("got %+v, %v; want %+v", got, err, want)
 diff --git a/deploy/values.yaml b/deploy/values.yaml
-index 4ce0bed..4aeaa2a 100644
+index 4ce0bed..fba4cb9 100644
 --- a/deploy/values.yaml
 +++ b/deploy/values.yaml
 @@ -1,5 +1,32 @@
  # Values of charts/app (bnidp/platform). The platform provides the image (tag and digest), the host and the
  # platform labels: they are not set here.
 +database:
-+  postgres: {urlFile: true}
++  postgres: {}
 +
 +hooks:
 +  # Before the pods of a release: a migration that fails stops it.
