@@ -7,7 +7,7 @@ go get github.com/jackc/pgx/v5@v5.14.1 && go mod tidy
 
 This adds PostgreSQL to the app: the address from `DATABASE_URL` (or the file `DATABASE_URL_FILE` names), a
 bounded pool that is closed after the last request, and `app migrate`, which a hook runs before the pods of a
-release start. The platform makes the database because of `database: {postgres: {}}`.
+release start. The platform makes the database because of `database: {postgres: {urlFile: true}}`.
 
 `db` is a `pgxpool.Pool`: pass it to `newHandler` and on to the routes. Give every query the context of its request, so that it ends with it. Never log its address.
 A migration only adds: during a canary, and after a rollback, the version before runs on the new schema.
@@ -91,14 +91,14 @@ index d1789d1..aff6308 100644
  	if err != nil || got != want {
  		t.Fatalf("got %+v, %v; want %+v", got, err, want)
 diff --git a/deploy/values.yaml b/deploy/values.yaml
-index e516eac..10c63b1 100644
+index 4ce0bed..4aeaa2a 100644
 --- a/deploy/values.yaml
 +++ b/deploy/values.yaml
-@@ -1,5 +1,35 @@
+@@ -1,5 +1,32 @@
  # Values of charts/app (bnidp/platform). The platform provides the image (tag and digest), the host and the
  # platform labels: they are not set here.
 +database:
-+  postgres: {}
++  postgres: {urlFile: true}
 +
 +hooks:
 +  # Before the pods of a release: a migration that fails stops it.
@@ -121,16 +121,13 @@ index e516eac..10c63b1 100644
 +          REQUEST_TIMEOUT_SECS:
 +            value: "20"
 +        resources: &resources
-+          requests:
-+            cpu: 25m
-+            memory: 32Mi
-+          limits:
-+            memory: 64Mi
++          cpu: 25m
++          memory: 64Mi
 +
  containers:
    app:
      ports:
-@@ -7,18 +37,7 @@ containers:
+@@ -7,18 +34,7 @@ containers:
          port: 8080
        metrics:
          port: 9090
@@ -150,16 +147,13 @@ index e516eac..10c63b1 100644
      healthChecks:
        liveness:
          httpGet:
-@@ -31,12 +50,7 @@ containers:
+@@ -31,9 +47,7 @@ containers:
            port: http
          periodSeconds: 5
-     # Requests and a memory limit, no CPU limit.
+     # Memory is requested and the limit. CPU has no limit.
 -    resources:
--      requests:
--        cpu: 25m
--        memory: 32Mi
--      limits:
--        memory: 64Mi
+-      cpu: 25m
+-      memory: 64Mi
 +    resources: *resources
      securityContext:
        runAsNonRoot: true
